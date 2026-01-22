@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OT Hospital - Operating Theater Management System</title>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container { max-width: 1200px; width: 100%; margin: auto; }
+
+    nav {
+      background-color: #2c3e50;
+      padding: 15px 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    }
+    nav ul {
+      list-style: none;
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      padding: 0 20px;
+      flex-wrap: wrap;
+    }
+    nav a { color: white; text-decoration: none; font-weight: 500; cursor: pointer; }
+    nav a:hover { color: #3498db; }
+
+    .user-info {
+      position: absolute;
+      right: 20px;
+      top: 15px;
+      color: white;
+      font-size: 14px;
+    }
+
+    .content { display: none; animation: fadeIn 0.5s; }
+    .content.active { display: block; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .auth-container {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      max-width: 500px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .auth-container h2 {
+      color: #2c3e50;
+      margin-bottom: 30px;
+      text-align: center;
+      font-size: 28px;
+    }
+
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; color: #2c3e50; font-weight: 500; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px;
+      font-size: 14px; transition: border-color 0.3s;
+    }
+    .form-group input:focus { outline: none; border-color: #667eea; box-shadow: 0 0 5px rgba(102,126,234,0.3); }
+
+    .btn { padding: 12px 30px; border: none; border-radius: 5px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; width: 100%; }
+    .btn-primary { background-color: #667eea; color: white; }
+    .btn-primary:hover { background-color: #5568d3; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4); }
+    .btn-secondary { background-color: #95a5a6; color: white; margin-top: 10px; }
+    .btn-secondary:hover { background-color: #7f8c8d; }
+
+    .auth-toggle { text-align: center; margin-top: 15px; color: #2c3e50; }
+    .auth-toggle a { color: #667eea; cursor: pointer; text-decoration: underline; }
+
+    .alert { padding: 15px; margin-bottom: 20px; border-radius: 5px; display: none; }
+    .alert.show { display: block; }
+    .alert-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .alert-error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .alert-info { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+    .dashboard {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      padding: 40px;
+      margin-bottom: 30px;
+    }
+    .dashboard h1 {
+      color: #2c3e50;
+      margin-bottom: 30px;
+      font-size: 32px;
+      border-bottom: 3px solid #667eea;
+      padding-bottom: 15px;
+    }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 25px;
+      margin-bottom: 30px;
+    }
+    .module-card {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 25px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .module-card:hover { transform: translateY(-10px); box-shadow: 0 15px 30px rgba(0,0,0,0.2); }
+    .module-card h3 { font-size: 20px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+    .module-card ul { list-style: none; font-size: 14px; line-height: 1.8; }
+    .module-card li:before { content: "✓ "; font-weight: bold; margin-right: 8px; }
+
+    .table-container {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+      overflow-x: auto;
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th { background-color: #2c3e50; color: white; padding: 15px; text-align: left; font-weight: 600; }
+    td { padding: 12px 15px; border-bottom: 1px solid #ddd; }
+    tr:hover { background-color: #f5f5f5; }
+
+    .action-btn {
+      padding: 6px 12px;
+      margin: 0 2px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .btn-edit { background-color: #3498db; color: white; }
+    .btn-delete { background-color: #e74c3c; color: white; }
+    .btn-view { background-color: #27ae60; color: white; }
+    .action-btn:hover { opacity: 0.8; }
+
+
+    .schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+.schedule-table th,
+.schedule-table td {
+  border: 1px solid #ddd;
+  padding: 12px;
+  text-align: center;
+}
+
+.schedule-table th {
+  background-color: #1f2e50;
+  color: white;
+}
+
+.schedule-table tr:nth-child(even) {
+  background-color: #f9f9f9;
+}
+
+.schedule-table tr:hover {
+  background-color: #eef3ff;
+}
+
+
+    footer { text-align: center; color: white; padding: 20px; margin-top: 40px; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <ul>
+    <li><a onclick="showLogin()">Login</a></li>
+    <li><a onclick="showUserRegister()">User Register</a></li>
+  </ul>
+
+  <div class="user-info" id="userInfo" style="display:none;">
+    <span id="currentUser"></span>
+    <a style="cursor:pointer; margin-left:15px; color:#e74c3c;" onclick="handleLogout()">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div id="alert" class="alert"></div>
+
+  <!-- Login Page -->
+  <div id="loginPage" class="content active">
+    <div class="auth-container">
+      <h2>🔐 Login</h2>
+      <div class="form-group">
+        <label>Select Role:</label>
+        <select id="loginRole">
+          <option value="user">User</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Email:</label>
+        <input type="email" id="loginEmail" placeholder="Enter your email">
+      </div>
+      <div class="form-group">
+        <label>Password:</label>
+        <input type="password" id="loginPassword" placeholder="Enter your password">
+      </div>
+      <button class="btn btn-primary" onclick="handleLogin()">Login</button>
+      <div class="auth-toggle">
+        Don't have an account? <a onclick="showUserRegister()">Register here</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Register Page -->
+  <div id="userRegisterPage" class="content">
+    <div class="auth-container">
+      <h2>👤 User Registration</h2>
+      <div class="form-group">
+        <label>Select Role:</label>
+        <select id="loginRole">
+          <option value="user">User</option>
+          <option value="admin">Admin</option>
+        </select>
+        <label>Full Name:</label>
+        <input type="text" id="regName" placeholder="Enter your full name">
+      </div>
+      <div class="form-group">
+        <label>Email:</label>
+        <input type="email" id="regEmail" placeholder="Enter your email">
+      </div>
+      <div class="form-group">
+        <label>Phone:</label>
+        <input type="tel" id="regPhone" placeholder="Enter your phone number">
+      </div>
+      <div class="form-group">
+        <label>Password:</label>
+        <input type="password" id="regPassword" placeholder="Enter password (min 6 characters)">
+      </div>
+      <div class="form-group">
+        <label>Confirm Password:</label>
+        <input type="password" id="regConfirmPassword" placeholder="Confirm password">
+      </div>
+      <button class="btn btn-primary" onclick="handleUserRegister()">Register</button>
+      <div class="auth-toggle">
+        Already have an account? <a onclick="showLogin()">Login here</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="adminDashboard" class="content">
+    <div class="dashboard">
+      <h1>👩‍💼 Admin Dashboard</h1>
+
+      <div class="modules-grid">
+        <div class="module-card" onclick="showAdminModule('managePatients')">
+          <h3>👥 Manage Patients</h3>
+        </div>
+
+        <div class="module-card" onclick="showAdminModule('manageDoctors')">
+          <h3>👨‍⚕️ Manage Doctors</h3>
+        </div>
+
+        <div class="module-card" onclick="showAdminModule('operationSchedule')">
+          <h3>📅 Operation Schedule</h3>
+        </div>
+      </div>
+
+      <button class="btn btn-secondary" onclick="handleLogout()">Logout</button>
+    </div>
+  </div>
+
+  <!-- User Dashboard -->
+  <div id="userDashboard" class="content">
+    <div class="dashboard">
+      <h1>👤 User Portal</h1>
+      <div class="modules-grid">
+        <div class="module-card" onclick="showUserModule('doctorDetails')">
+          <h3>👨‍⚕️ View Doctor Details</h3>
+        </div>
+        <div class="module-card" onclick="showUserModule('surgerySchedule')">
+          <h3>📅 View Surgery Schedule</h3>
+        </div>
+      </div>
+      <button class="btn btn-secondary" onclick="handleLogout()">Logout</button>
+    </div>
+  </div>
+
+  <!-- User Module: Doctor Details -->
+<div id="doctorDetails" class="content">
+  <div class="dashboard">
+    <h2>Doctor Details</h2>
+
+    <table border="1" width="100%" cellpadding="10">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Specialization</th>
+          <th>Contact</th>
+        </tr>
+      </thead>
+      <tbody id="doctorList">
+        <tr>
+          <td>Dr. Sharma</td>
+          <td>Cardiologist</td>
+          <td>9876543210</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <br>
+    <button class="btn btn-secondary" onclick="showUserDashboard()">
+      Back
+    </button>
+  </div>
+</div>
+
+
+<!-- User Module: Surgery Schedule -->
+<div id="surgerySchedule" class="content">
+  <div class="dashboard">
+    <h2>🏥 Surgery Schedule</h2>
+
+    <table class="schedule-table">
+      <thead>
+        <tr>
+          <th>Patient Name</th>
+          <th>Doctor</th>
+          <th>Surgery</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>OT No.</th>
+        </tr>
+      </thead>
+      <tbody id="surgeryScheduleBody">
+        <!-- JS se data aayega -->
+      </tbody>
+    </table>
+
+    <br>
+    <button class="btn btn-secondary" onclick="showUserDashboard()">
+      ⬅ Back
+    </button>
+  </div>
+</div>
+
+
+  <!-- Admin Module: Manage Doctors -->
+  <div id="manageDoctors" class="content">
+    <div class="dashboard">
+      <h1>👨‍⚕️ Manage Doctors</h1>
+
+      <!-- Add Doctor Form -->
+      <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 30px; border-left: 4px solid #667eea;">
+        <h3>➕ Add New Doctor</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 15px;">
+          <div class="form-group">
+            <label>Doctor Name:</label>
+            <input type="text" id="doctorName" placeholder="Enter doctor's full name">
+          </div>
+          <div class="form-group">
+            <label>Specialization:</label>
+            <input type="text" id="doctorSpecialization" placeholder="e.g., Cardiologist, Surgeon">
+          </div>
+          <div class="form-group">
+            <label>Contact Number:</label>
+            <input type="tel" id="doctorContact" placeholder="Enter contact number">
+          </div>
+          <div class="form-group">
+            <label>Email:</label>
+            <input type="email" id="doctorEmail" placeholder="Enter email address">
+          </div>
+          <div class="form-group">
+            <label>Qualification:</label>
+            <input type="text" id="doctorQualification" placeholder="e.g., MBBS, MD">
+          </div>
+          <div class="form-group">
+            <label>Experience (Years):</label>
+            <input type="number" id="doctorExperience" placeholder="Enter years of experience" min="0">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addDoctor()" style="width: 200px;">Add Doctor</button>
+      </div>
+
+      <!-- Doctors List -->
+      <div class="table-container">
+        <h3>Doctors List</h3>
+        <table id="doctorsTable" style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr style="background-color: #2c3e50; color: white;">
+              <th style="padding: 12px; text-align: left;">Name</th>
+              <th style="padding: 12px; text-align: left;">Specialization</th>
+              <th style="padding: 12px; text-align: left;">Contact</th>
+              <th style="padding: 12px; text-align: left;">Email</th>
+              <th style="padding: 12px; text-align: left;">Qualification</th>
+              <th style="padding: 12px; text-align: left;">Experience</th>
+              <th style="padding: 12px; text-align: center;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="doctorListBody">
+            <!-- Doctors will be loaded here -->
+          </tbody>
+        </table>
+      </div>
+
+      <button class="btn btn-secondary" onclick="showAdminModule('adminDashboard')">Back to Dashboard</button>
+    </div>
+  </div>
+
+  <!-- Edit Doctor Modal -->
+  <div id="editDoctorModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 500px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
+      <h2>Edit Doctor</h2>
+      <div class="form-group">
+        <label>Doctor Name:</label>
+        <input type="text" id="editDoctorName" placeholder="Enter doctor's full name">
+      </div>
+      <div class="form-group">
+        <label>Specialization:</label>
+        <input type="text" id="editDoctorSpecialization" placeholder="e.g., Cardiologist">
+      </div>
+      <div class="form-group">
+        <label>Contact Number:</label>
+        <input type="tel" id="editDoctorContact" placeholder="Enter contact number">
+      </div>
+      <div class="form-group">
+        <label>Email:</label>
+        <input type="email" id="editDoctorEmail" placeholder="Enter email address">
+      </div>
+      <div class="form-group">
+        <label>Qualification:</label>
+        <input type="text" id="editDoctorQualification" placeholder="e.g., MBBS, MD">
+      </div>
+      <div class="form-group">
+        <label>Experience (Years):</label>
+        <input type="number" id="editDoctorExperience" placeholder="Enter years of experience" min="0">
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-primary" onclick="saveEditedDoctor()" style="flex: 1;">Save Changes</button>
+        <button class="btn btn-secondary" onclick="closeEditModal()" style="flex: 1;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Module: Manage Patients -->
+  <div id="managePatients" class="content">
+    <div class="dashboard">
+      <h1>👥 Manage Patients</h1>
+
+      <!-- Add Patient Form -->
+      <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 30px; border-left: 4px solid #667eea;">
+        <h3>➕ Add New Patient</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 15px;">
+          <div class="form-group">
+            <label>Patient Name:</label>
+            <input type="text" id="patientName" placeholder="Enter patient's full name">
+          </div>
+          <div class="form-group">
+            <label>Age:</label>
+            <input type="number" id="patientAge" placeholder="Enter age" min="0" max="120">
+          </div>
+          <div class="form-group">
+            <label>Gender:</label>
+            <select id="patientGender">
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Contact Number:</label>
+            <input type="tel" id="patientContact" placeholder="Enter contact number">
+          </div>
+          <div class="form-group">
+            <label>Email:</label>
+            <input type="email" id="patientEmail" placeholder="Enter email address">
+          </div>
+          <div class="form-group">
+            <label>Medical Condition:</label>
+            <input type="text" id="patientCondition" placeholder="e.g., Heart Disease, Diabetes">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addPatient()" style="width: 200px;">Add Patient</button>
+      </div>
+
+      <!-- Patients List -->
+      <div class="table-container">
+        <h3>Patients List</h3>
+        <table id="patientsTable" style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr style="background-color: #2c3e50; color: white;">
+              <th style="padding: 12px; text-align: left;">Name</th>
+              <th style="padding: 12px; text-align: left;">Age</th>
+              <th style="padding: 12px; text-align: left;">Gender</th>
+              <th style="padding: 12px; text-align: left;">Contact</th>
+              <th style="padding: 12px; text-align: left;">Email</th>
+              <th style="padding: 12px; text-align: left;">Medical Condition</th>
+              <th style="padding: 12px; text-align: center;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="patientListBody">
+            <!-- Patients will be loaded here -->
+          </tbody>
+        </table>
+      </div>
+
+      <button class="btn btn-secondary" onclick="showAdminModule('adminDashboard')">Back to Dashboard</button>
+    </div>
+  </div>
+
+  <!-- Edit Patient Modal -->
+  <div id="editPatientModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 500px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-height: 80vh; overflow-y: auto;">
+      <h2>Edit Patient</h2>
+      <div class="form-group">
+        <label>Patient Name:</label>
+        <input type="text" id="editPatientName" placeholder="Enter patient's full name">
+      </div>
+      <div class="form-group">
+        <label>Age:</label>
+        <input type="number" id="editPatientAge" placeholder="Enter age" min="0" max="120">
+      </div>
+      <div class="form-group">
+        <label>Gender:</label>
+        <select id="editPatientGender">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Contact Number:</label>
+        <input type="tel" id="editPatientContact" placeholder="Enter contact number">
+      </div>
+      <div class="form-group">
+        <label>Email:</label>
+        <input type="email" id="editPatientEmail" placeholder="Enter email address">
+      </div>
+      <div class="form-group">
+        <label>Medical Condition:</label>
+        <input type="text" id="editPatientCondition" placeholder="e.g., Heart Disease">
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-primary" onclick="saveEditedPatient()" style="flex: 1;">Save Changes</button>
+        <button class="btn btn-secondary" onclick="closeEditPatientModal()" style="flex: 1;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Module: Operation Schedule -->
+  <div id="operationSchedule" class="content">
+    <div class="dashboard">
+      <h1>📅 Operation Schedule</h1>
+
+      <!-- Add Schedule Form -->
+      <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 30px; border-left: 4px solid #667eea;">
+        <h3>➕ Add New Schedule</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 15px;">
+          <div class="form-group">
+            <label>Patient Name:</label>
+            <input type="text" id="schedulePatient" placeholder="Enter patient name">
+          </div>
+          <div class="form-group">
+            <label>Doctor Name:</label>
+            <input type="text" id="scheduleDoctor" placeholder="Enter doctor name">
+          </div>
+          <div class="form-group">
+            <label>Surgery Type:</label>
+            <input type="text" id="scheduleSurgery" placeholder="e.g., Heart Bypass">
+          </div>
+          <div class="form-group">
+            <label>Date:</label>
+            <input type="date" id="scheduleDate">
+          </div>
+          <div class="form-group">
+            <label>Time:</label>
+            <input type="time" id="scheduleTime">
+          </div>
+          <div class="form-group">
+            <label>OT Number:</label>
+            <select id="scheduleOT">
+              <option value="">Select OT</option>
+              <option value="OT-1">OT-1</option>
+              <option value="OT-2">OT-2</option>
+              <option value="OT-3">OT-3</option>
+              <option value="OT-4">OT-4</option>
+              <option value="OT-5">OT-5</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addSchedule()" style="width: 200px;">Add Schedule</button>
+      </div>
+
+      <!-- Schedule List -->
+      <div class="table-container">
+        <h3>Operation Schedule</h3>
+        <table id="scheduleTable" class="schedule-table">
+          <thead>
+            <tr>
+              <th>Patient Name</th>
+              <th>Doctor</th>
+              <th>Surgery Type</th>
+              <th>Date</th>
+              <th>Time</th>
+              <th>OT No.</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleListBody">
+            <!-- Schedules will be loaded here -->
+          </tbody>
+        </table>
+      </div>
+
+      <button class="btn btn-secondary" onclick="showAdminModule('adminDashboard')">Back to Dashboard</button>
+    </div>
+  </div>
+
+  <!-- Edit Schedule Modal -->
+  <div id="editScheduleModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 500px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-height: 80vh; overflow-y: auto;">
+      <h2>Edit Schedule</h2>
+      <div class="form-group">
+        <label>Patient Name:</label>
+        <input type="text" id="editSchedulePatient" placeholder="Enter patient name">
+      </div>
+      <div class="form-group">
+        <label>Doctor Name:</label>
+        <input type="text" id="editScheduleDoctor" placeholder="Enter doctor name">
+      </div>
+      <div class="form-group">
+        <label>Surgery Type:</label>
+        <input type="text" id="editScheduleSurgery" placeholder="e.g., Heart Bypass">
+      </div>
+      <div class="form-group">
+        <label>Date:</label>
+        <input type="date" id="editScheduleDate">
+      </div>
+      <div class="form-group">
+        <label>Time:</label>
+        <input type="time" id="editScheduleTime">
+      </div>
+      <div class="form-group">
+        <label>OT Number:</label>
+        <select id="editScheduleOT">
+          <option value="OT-1">OT-1</option>
+          <option value="OT-2">OT-2</option>
+          <option value="OT-3">OT-3</option>
+          <option value="OT-4">OT-4</option>
+          <option value="OT-5">OT-5</option>
+        </select>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-primary" onclick="saveEditedSchedule()" style="flex: 1;">Save Changes</button>
+        <button class="btn btn-secondary" onclick="closeEditScheduleModal()" style="flex: 1;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 1) Firebase Config (Replace with your own)
+   const firebaseConfig = {
+    apiKey: "AIzaSyBbyHNisPnLAd4e5oAFRTI--2excnJVSUw",
+    authDomain: "operationschedule-fd542.firebaseapp.com",
+    databaseURL: "https://operationschedule-fd542-default-rtdb.firebaseio.com/",
+    projectId: "operationschedule-fd542",
+    storageBucket: "operationschedule-fd542.firebasestorage.app",
+    messagingSenderId: "651675958690",
+    appId: "1:651675958690:web:97440e24d779d86c7dc6fb"
+  };
+
+  // Initialize Firebase
+  const app = firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  // Show alert
+  function showAlert(type, message) {
+    const alertBox = document.getElementById("alert");
+    alertBox.className = "alert show " + (type === "success" ? "alert-success" : "alert-error");
+    alertBox.innerText = message;
+    setTimeout(() => alertBox.classList.remove("show"), 3000);
+  }
+
+  // Hide all pages
+  function hideAllPages() {
+    document.querySelectorAll(".content").forEach(c => c.classList.remove("active"));
+  }
+
+  // Show pages
+  function showLogin() {
+    hideAllPages();
+    document.getElementById("loginPage").classList.add("active");
+  }
+  function showUserRegister() {
+    hideAllPages();
+    document.getElementById("userRegisterPage").classList.add("active");
+  }
+  function showAdminDashboard() {
+    hideAllPages();
+    const admin = document.getElementById("adminDashboard");
+    if(!admin){
+        console.error("adminDashboard ID not found");
+        return;
+    }
+    admin.classList.add("active");
+  }
+  function showUserDashboard() {
+    hideAllPages();
+    document.getElementById("userDashboard").classList.add("active");
+  }
+
+  // Role based pages
+  function showAdminModule(pageId) {
+    hideAllPages();
+    document.getElementById(pageId).classList.add("active");
+  }
+  function showUserModule(pageId) {
+    hideAllPages();
+   const page= document.getElementById(pageId);
+   if(!page){
+    console.error("page not found:",pageId);
+    return;
+   }
+   page.classList.add("active");
+
+    if (pageId === "surgerySchedule") {
+    loadSurgerySchedule();
+  }
+  }
+
+
+  // Dummy surgery schedule data
+const surgerySchedules = [
+  {
+    patient: "Aman Verma",
+    doctor: "Dr. Sharma",
+    surgery: "Heart Bypass",
+    date: "2026-01-25",
+    time: "10:00 AM",
+    ot: "OT-1"
+  },
+  {
+    patient: "Neha Singh",
+    doctor: "Dr. Mehta",
+    surgery: "Knee Replacement",
+    date: "2026-01-26",
+    time: "12:30 PM",
+    ot: "OT-2"
+  }
+];
+
+// Load Surgery Schedule
+function loadSurgerySchedule() {
+  const tbody = document.getElementById("surgeryScheduleBody");
+  tbody.innerHTML = "";
+
+  surgerySchedules.forEach(item => {
+    const row = `
+      <tr>
+        <td>${item.patient}</td>
+        <td>${item.doctor}</td>
+        <td>${item.surgery}</td>
+        <td>${item.date}</td>
+        <td>${item.time}</td>
+        <td>${item.ot}</td>
+      </tr>
+    `;
+    tbody.innerHTML += row;
+  });
+}
+
+
+
+  // Handle Register
+  function handleUserRegister() {
+    const name = document.getElementById("regName").value;
+    const email = document.getElementById("regEmail").value;
+    const phone = document.getElementById("regPhone").value;
+    const password = document.getElementById("regPassword").value;
+    const confirmPassword = document.getElementById("regConfirmPassword").value;
+    const role = document.getElementById("loginRole").value;
+
+    if (!name || !email || !phone || !password || !confirmPassword) {
+      showAlert("error", "All fields are required!");
+      return;
+    }
+    if (password !== confirmPassword) {
+      showAlert("error", "Passwords do not match!");
+      return;
+    }
+
+    auth.createUserWithEmailAndPassword(email, password)
+      .then((userCredential) => {
+        const user = userCredential.user;
+        // Save user data in Firestore
+        db.collection("users").doc(user.uid).set({
+          name,
+          email,
+          phone,
+          role,
+        });
+
+        showAlert("success", "Registration successful!");
+        showLogin();
+      })
+      .catch((error) => {
+        showAlert("error", error.message);
+      });
+  }
+
+  // Handle Login
+  function handleLogin() {
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+    const role = document.getElementById("loginRole").value;
+
+    auth.signInWithEmailAndPassword(email, password)
+      .then((userCredential) => {
+        const user = userCredential.user;
+
+        db.collection("users").doc(user.uid).get().then(doc => {
+          if (!doc.exists) {
+            showAlert("error", "User data not found!");
+            return;
+          }
+
+          const userData = doc.data();
+          if (userData.role !== role) {
+            showAlert("error", "Role mismatch!");
+            auth.signOut();
+            return;
+          }
+
+          document.getElementById("userInfo").style.display = "block";
+          document.getElementById("currentUser").innerText = "Hello, " + userData.name;
+
+          if (role === "admin") {
+            showAdminDashboard();
+          } else {
+            showUserDashboard();
+          }
+        });
+      })
+      .catch((error) => {
+        showAlert("error", error.message);
+      });
+  }
+
+  // Logout
+  function handleLogout() {
+    auth.signOut().then(() => {
+      document.getElementById("userInfo").style.display = "none";
+      showLogin();
+    });
+  }
+
+  // ============ MANAGE PATIENTS FUNCTIONS ============
+
+  let currentEditingPatientId = null;
+
+  // Add Patient
+  function addPatient() {
+    const name = document.getElementById("patientName").value.trim();
+    const age = document.getElementById("patientAge").value.trim();
+    const gender = document.getElementById("patientGender").value.trim();
+    const contact = document.getElementById("patientContact").value.trim();
+    const email = document.getElementById("patientEmail").value.trim();
+    const condition = document.getElementById("patientCondition").value.trim();
+
+    if (!name || !age || !gender || !contact || !email || !condition) {
+      showAlert("error", "All fields are required!");
+      return;
+    }
+
+    db.collection("patients").add({
+      name,
+      age: parseInt(age),
+      gender,
+      contact,
+      email,
+      condition,
+      createdAt: new Date()
+    })
+    .then(() => {
+      showAlert("success", "Patient added successfully!");
+      clearPatientForm();
+      loadPatients();
+    })
+    .catch((error) => {
+      showAlert("error", "Error adding patient: " + error.message);
+    });
+  }
+
+  // Load Patients List
+  function loadPatients() {
+    const tbody = document.getElementById("patientListBody");
+    tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; padding:20px;'>Loading...</td></tr>";
+
+    db.collection("patients").get()
+      .then((snapshot) => {
+        tbody.innerHTML = "";
+        if (snapshot.empty) {
+          tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; padding:20px; color:#999;'>No patients added yet</td></tr>";
+          return;
+        }
+
+        snapshot.forEach((doc) => {
+          const patient = doc.data();
+          const row = `
+            <tr style="border-bottom: 1px solid #ddd;">
+              <td style="padding: 12px;">${patient.name}</td>
+              <td style="padding: 12px;">${patient.age}</td>
+              <td style="padding: 12px;">${patient.gender}</td>
+              <td style="padding: 12px;">${patient.contact}</td>
+              <td style="padding: 12px;">${patient.email}</td>
+              <td style="padding: 12px;">${patient.condition}</td>
+              <td style="padding: 12px; text-align: center;">
+                <button class="action-btn btn-edit" onclick="openEditPatientModal('${doc.id}')">✎ Edit</button>
+                <button class="action-btn btn-delete" onclick="deletePatient('${doc.id}')">🗑 Delete</button>
+              </td>
+            </tr>
+          `;
+          tbody.innerHTML += row;
+        });
+      })
+      .catch((error) => {
+        showAlert("error", "Error loading patients: " + error.message);
+        tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; color:red;'>Error loading data</td></tr>";
+      });
+  }
+
+  // Open Edit Patient Modal
+  function openEditPatientModal(patientId) {
+    currentEditingPatientId = patientId;
+    
+    db.collection("patients").doc(patientId).get()
+      .then((doc) => {
+        if (doc.exists) {
+          const patient = doc.data();
+          document.getElementById("editPatientName").value = patient.name;
+          document.getElementById("editPatientAge").value = patient.age;
+          document.getElementById("editPatientGender").value = patient.gender;
+          document.getElementById("editPatientContact").value = patient.contact;
+          document.getElementById("editPatientEmail").value = patient.email;
+          document.getElementById("editPatientCondition").value = patient.condition;
+          
+          document.getElementById("editPatientModal").style.display = "flex";
+        }
+      })
+      .catch((error) => {
+        showAlert("error", "Error loading patient: " + error.message);
+      });
+  }
+
+  // Save Edited Patient
+  function saveEditedPatient() {
+    const name = document.getElementById("editPatientName").value.trim();
+    const age = document.getElementById("editPatientAge").value.trim();
+    const gender = document.getElementById("editPatientGender").value.trim();
+    const contact = document.getElementById("editPatientContact").value.trim();
+    const email = document.getElementById("editPatientEmail").value.trim();
+    const condition = document.getElementById("editPatientCondition").value.trim();
+
+    if (!name || !age || !gender || !contact || !email || !condition) {
+      showAlert("error", "All fields are required!");
+      return;
+    }
+
+    db.collection("patients").doc(currentEditingPatientId).update({
+      name,
+      age: parseInt(age),
+      gender,
+      contact,
+      email,
+      condition,
+      updatedAt: new Date()
+    })
+    .then(() => {
+      showAlert("success", "Patient updated successfully!");
+      closeEditPatientModal();
+      loadPatients();
+    })
+    .catch((error) => {
+      showAlert("error", "Error updating patient: " + error.message);
+    });
+  }
+
+  // Close Edit Patient Modal
+  function closeEditPatientModal() {
+    document.getElementById("editPatientModal").style.display = "none";
+    currentEditingPatientId = null;
+  }
+
+  // Delete Patient
+  function deletePatient(patientId) {
+    if (confirm("Are you sure you want to delete this patient?")) {
+      db.collection("patients").doc(patientId).delete()
+        .then(() => {
+          showAlert("success", "Patient deleted successfully!");
+          loadPatients();
+        })
+        .catch((error) => {
+          showAlert("error", "Error deleting patient: " + error.message);
+        });
+    }
+  }
+
+  // Clear Patient Form
+  function clearPatientForm() {
+    document.getElementById("patientName").value = "";
+    document.getElementById("patientAge").value = "";
+    document.getElementById("patientGender").value = "";
+    document.getElementById("patientContact").value = "";
+    document.getElementById("patientEmail").value = "";
+    document.getElementById("patientCondition").value = "";
+  }
+
+  // ============ OPERATION SCHEDULE FUNCTIONS ============
+
+  let currentEditingScheduleId = null;
+
+  // Add Schedule
+  function addSchedule() {
+    const patient = document.getElementById("schedulePatient").value.trim();
+    const doctor = document.getElementById("scheduleDoctor").value.trim();
+    const surgery = document.getElementById("scheduleSurgery").value.trim();
+    const date = document.getElementById("scheduleDate").value.trim();
+    const time = document.getElementById("scheduleTime").value.trim();
+    const ot = document.getElementById("scheduleOT").value.trim();
+
+    if (!patient || !doctor || !surgery || !date || !time || !ot) {
+      showAlert("error", "All fields are required!");
+      return;
+    }
+
+    db.collection("schedules").add({
+      patient,
+      doctor,
+      surgery,
+      date,
+      time,
+      ot,
+      createdAt: new Date()
+    })
+    .then(() => {
+      showAlert("success", "Schedule added successfully!");
+      clearScheduleForm();
+      loadSchedules();
+    })
+    .catch((error) => {
+      showAlert("error", "Error adding schedule: " + error.message);
+    });
+  }
+
+  // Load Schedules List
+  function loadSchedules() {
+    const tbody = document.getElementById("scheduleListBody");
+    tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; padding:20px;'>Loading...</td></tr>";
+
+    db.collection("schedules").orderBy("date", "asc").get()
+      .then((snapshot) => {
+        tbody.innerHTML = "";
+        if (snapshot.empty) {
+          tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; padding:20px; color:#999;'>No schedules added yet</td></tr>";
+          return;
+        }
+
+        snapshot.forEach((doc) => {
+          const schedule = doc.data();
+          const row = `
+            <tr style="border-bottom: 1px solid #ddd;">
+              <td style="padding: 12px;">${schedule.patient}</td>
+              <td style="padding: 12px;">${schedule.doctor}</td>
+              <td style="padding: 12px;">${schedule.surgery}</td>
+              <td style="padding: 12px;">${schedule.date}</td>
+              <td style="padding: 12px;">${schedule.time}</td>
+              <td style="padding: 12px;">${schedule.ot}</td>
+              <td style="padding: 12px; text-align: center;">
+                <button class="action-btn btn-edit" onclick="openEditScheduleModal('${doc.id}')">✎ Edit</button>
+                <button class="action-btn btn-delete" onclick="deleteSchedule('${doc.id}')">🗑 Delete</button>
+              </td>
+            </tr>
+          `;
+          tbody.innerHTML += row;
+        });
+      })
+      .catch((error) => {
+        showAlert("error", "Error loading schedules: " + error.message);
+        tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; color:red;'>Error loading data</td></tr>";
+      });
+  }
+
+  // Open Edit Schedule Modal
+  function openEditScheduleModal(scheduleId) {
+    currentEditingScheduleId = scheduleId;
+    
+    db.collection("schedules").doc(scheduleId).get()
+      .then((doc) => {
+        if (doc.exists) {
+          const schedule = doc.data();
+          document.getElementById("editSchedulePatient").value = schedule.patient;
+          document.getElementById("editScheduleDoctor").value = schedule.doctor;
+          document.getElementById("editScheduleSurgery").value = schedule.surgery;
+          document.getElementById("editScheduleDate").value = schedule.date;
+          document.getElementById("editScheduleTime").value = schedule.time;
+          document.getElementById("editScheduleOT").value = schedule.ot;
+          
+          document.getElementById("editScheduleModal").style.display = "flex";
+        }
+      })
+      .catch((error) => {
+        showAlert("error", "Error loading schedule: " + error.message);
+      });
+  }
+
+  // Save Edited Schedule
+  function saveEditedSchedule() {
+    const patient = document.getElementById("editSchedulePatient").value.trim();
+    const doctor = document.getElementById("editScheduleDoctor").value.trim();
+    const surgery = document.getElementById("editScheduleSurgery").value.trim();
+    const date = document.getElementById("editScheduleDate").value.trim();
+    const time = document.getElementById("editScheduleTime").value.trim();
+    const ot = document.getElementById("editScheduleOT").value.trim();
+
+    if (!patient || !doctor || !surgery || !date || !time || !ot) {
+      showAlert("error", "All fields are required!");
+      return;
+    }
+
+    db.collection("schedules").doc(currentEditingScheduleId).update({
+      patient,
+      doctor,
+      surgery,
+      date,
+      time,
+      ot,
+      updatedAt: new Date()
+    })
+    .then(() => {
+      showAlert("success", "Schedule updated successfully!");
+      closeEditScheduleModal();
+      loadSchedules();
+    })
+    .catch((error) => {
+      showAlert("error", "Error updating schedule: " + error.message);
+    });
+  }
+
+  // Close Edit Schedule Modal
+  function closeEditScheduleModal() {
+    document.getElementById("editScheduleModal").style.display = "none";
+    currentEditingScheduleId = null;
+  }
+
+  // Delete Schedule
+  function deleteSchedule(scheduleId) {
+    if (confirm("Are you sure you want to delete this schedule?")) {
+      db.collection("schedules").doc(scheduleId).delete()
+        .then(() => {
+          showAlert("success", "Schedule deleted successfully!");
+          loadSchedules();
+        })
+        .catch((error) => {
+          showAlert("error", "Error deleting schedule: " + error.message);
+        });
+    }
+  }
+
+  // Clear Schedule Form
+  function clearScheduleForm() {
+    document.getElementById("schedulePatient").value = "";
+    document.getElementById("scheduleDoctor").value = "";
+    document.getElementById("scheduleSurgery").value = "";
+    document.getElementById("scheduleDate").value = "";
+    document.getElementById("scheduleTime").value = "";
+    document.getElementById("scheduleOT").value = "";
+  }
+
+  // Load data when admin opens modules
+  const originalShowAdminModule = window.showAdminModule;
+  window.showAdminModule = function(pageId) {
+    originalShowAdminModule(pageId);
+    if (pageId === 'managePatients') {
+      loadPatients();
+    } else if (pageId === 'operationSchedule') {
+      loadSchedules();
+    }
+  };
+
+  // Auto login check
+  auth.onAuthStateChanged((user) => {
+    if (user) {
+      db.collection("users").doc(user.uid).get().then(doc => {
+        if (doc.exists) {
+          const data = doc.data();
+          document.getElementById("userInfo").style.display = "block";
+          document.getElementById("currentUser").innerText = "Hello, " + data.name;
+
+          if (data.role === "admin") showAdminDashboard();
+          else showUserDashboard();
+        }
+      });
+    } else {
+      showLogin();
+    }
+  });
+</script>
+
+</body>
+</html>

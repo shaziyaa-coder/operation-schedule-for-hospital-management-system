@@ -5,7 +5,7 @@ A comprehensive web-based solution designed to transform static surgical schedul
 ---
 
 ## 📸 Demo / Live Link  
-🔗 **Live Preview:** https://your-hospital-scheduler.web.app  
+🔗 **Live Preview:** https://operationschedule-fd542.web.app/  
 📂 **Repository Link:** https://github.com/shaziyaa-coder/operation-scheduler-hospital  
 
 ---
